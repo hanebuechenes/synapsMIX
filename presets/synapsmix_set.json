@@ -1,9 +1,6 @@
 {
   "version": 1,
   "playlist": [
-    "/mnt/nfs/musik/electro/tech/Pan Pot - Confronted [zippyaudio6.com].mp3",
-    "/mnt/nfs/musik/electro/tech/Sofi Tukker - Drinkee (R3ckzet Booty) FREE DOWNLOAD.mp3",
-    "/mnt/nfs/musik/electro/tech/Sascha Braemer - People (Original Mix).flac",
     "/mnt/nfs/musik/electro/tech/Soleeman - Equinox (In-DikA Remix) [Minimal Techno].mp3",
     "/mnt/nfs/musik/electro/tech/N To - The Sand Dealer.mp3"
   ],
@@ -29,9 +26,9 @@
     "visual_mode": "spectrum",
     "pipe_mode": "console",
     "pipe_cycle_sec": 10.0,
-    "pipe_cmd": "python3 /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/src/sdl2_console_pipe.py --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio}",
+    "pipe_cmd": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/bin/projectm_pipe --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio} --preset-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-cream-of-the-crop --texture-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-milkdrop-texture-pack/textures",
     "pipe_pix_fmt": "rgba",
-    "preset": "draft",
+    "preset": "final",
     "crf": 18
   },
   "execution": {
