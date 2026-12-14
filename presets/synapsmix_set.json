@@ -32,7 +32,7 @@
     "pipe_cmd": "python3 /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/src/sdl2_console_pipe.py --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio}",
     "pipe_pix_fmt": "rgba",
     "preset": "draft",
-    "crf": 0
+    "crf": 18
   },
   "execution": {
     "target": "ssh",
