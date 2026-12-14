@@ -191,6 +191,87 @@ def run_pipeline_remote_ssh(
     ]
     if not beat_sync:
         cli_parts.append("--no-beat-sync")
+    if mid_slice:
+        cli_parts.append("--mid-slice")
+    if pipe_cmd:
+        cli_parts.extend(["--pipe-cmd", shlex.quote(str(pipe_cmd))])
+    if nfs_dir is not None:
+        cli_parts.extend(["--nfs-dir", shlex.quote(str(nfs_dir))])
+    cli_parts.extend(shlex.quote(str(t)) for t in tracks)
+
+    remote_cmd = " ".join(cli_parts)
+    ssh_cmd = [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        remote_ssh.strip(),
+        remote_cmd,
+    ]
+
+    import subprocess
+
+    proc = subprocess.Popen(
+        ssh_cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+
+    mp4_found: Path | None = None
+    mix_wav_found: Path | None = None
+    tracklist_found: Path | None = None
+    analysis_found: Path | None = None
+
+    if proc.stdout is not None:
+        for raw_line in proc.stdout:
+            line = raw_line.rstrip("\r\n")
+            print(line, flush=True)
+            if "FERTIG -> MP4:" in line:
+                val = line.split("FERTIG -> MP4:", 1)[1].strip()
+                if val and val.lower() != "none":
+                    mp4_found = Path(val)
+            elif "MP4:" in line and mp4_found is None:
+                val = line.split("MP4:", 1)[1].strip()
+                if val and val.lower() != "none":
+                    mp4_found = Path(val)
+            elif "Mix-WAV:" in line:
+                val = line.split("Mix-WAV:", 1)[1].strip()
+                if val and val.lower() != "none":
+                    mix_wav_found = Path(val)
+            elif "Tracklist:" in line:
+                val = line.split("Tracklist:", 1)[1].strip()
+                if val and val.lower() != "none":
+                    tracklist_found = Path(val)
+            elif "Analyse:" in line:
+                val = line.split("Analyse:", 1)[1].strip()
+                if val and val.lower() != "none":
+                    analysis_found = Path(val)
+
+    rc = proc.wait()
+    if rc != 0:
+        raise RuntimeError(f"Remote-Pipeline auf {remote_ssh} fehlgeschlagen (Exit-Code {rc}).")
+
+    if mp4_found is None:
+        safe_preset = (
+            str(preset)
+            if str(preset) in ("draft", "final")
+            else ("final" if any(k in str(preset).lower() for k in ("1080", "4k", "final", "hq")) else "draft")
+        )
+        candidate = Path(remote_export) / f"synapsmix_{safe_preset}_{visual_mode}.mp4"
+        if candidate.exists():
+            mp4_found = candidate
+
+    return {
+        "analysis": analysis_found,
+        "mix_wav": mix_wav_found,
+        "tracklist": tracklist_found,
+        "mp4": mp4_found,
+    }
+
+
 def _extract_mid_slices(
     tracks: list[Path],
     slice_sec: float,
