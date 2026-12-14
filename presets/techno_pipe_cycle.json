@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "playlist": [
+    "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/audio/track_01.wav",
+    "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/audio/track_02.wav",
+    "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/audio/track_03.wav"
+  ],
+  "mix": {
+    "crossfade_sec": 6.0,
+    "beat_sync": true,
+    "use_mid_slice": false,
+    "use_transition_preview": false,
+    "slice_sec": 30,
+    "transition_preview_sec": 20,
+    "target_lufs": -14.0
+  },
+  "overlay": {
+    "style": "console",
+    "crew_name": "synapsLABS",
+    "custom_text": "DEEP / DUB / DRONE // LIVE CONSOLE"
+  },
+  "visual": {
+    "backend": "pipe",
+    "visual_mode": "spectrum",
+    "pipe_mode": "cyber_horizon",
+    "pipe_cycle_sec": 15.0,
+    "pipe_cmd": "python3 /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/src/sdl2_console_pipe.py --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio}",
+    "pipe_pix_fmt": "rgba",
+    "preset": "1080p60"
+  }
+}

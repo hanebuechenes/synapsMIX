@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+work/
+export/
+audio/*.wav
+audio/*.mp3
+audio/*.flac
+audio/*.ogg
+work_pm_test/
+export_pm_test/
+*.mp4
+*.bak*
+assets/projectm/

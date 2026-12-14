@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "playlist": [
+    "/mnt/nfs/musik/electro/AcTuAL_Set/tetraktys - interstellar overdrive.mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/noktamid - fly-flap.mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Navajo - Lets fungaz.mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Fragletrollet-Industrial-Temple (320  kbps) (Ruswap.Com).mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Archaic-Riding-of-The-Dragon (320  kbps) (Ruswap.Com).mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Psykoig-Echelon-Calling-Dark-psytrance-with-visuals (320  kbps) (Ruswap.Com).mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Necropsycho - Floresta Binaural.mp3",
+    "/mnt/nfs/musik/electro/AcTuAL_Set/Necropsycho - Acid Test.flac"
+  ],
+  "mix": {
+    "crossfade_sec": 8.0,
+    "beat_sync": true,
+    "use_mid_slice": true,
+    "use_transition_preview": false,
+    "slice_sec": 30,
+    "transition_preview_sec": 20,
+    "target_lufs": -14.0
+  },
+  "overlay": {
+    "style": "telemetry",
+    "crew_name": "synapsLABS",
+    "custom_text": ""
+  },
+  "visual": {
+    "backend": "pipe",
+    "visual_mode": "spectrum",
+    "pipe_mode": "console",
+    "pipe_cycle_sec": 10.0,
+    "pipe_cmd": "python3 /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/src/sdl2_console_pipe.py --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio}",
+    "pipe_pix_fmt": "rgba",
+    "preset": "draft"
+  },
+  "execution": {
+    "target": "ssh",
+    "ssh_host": "root@10.1.1.190",
+    "ssh_dir": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX"
+  }
+}
