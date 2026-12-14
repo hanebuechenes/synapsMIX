@@ -1,23 +1,21 @@
 {
   "version": 1,
   "playlist": [
-    "/mnt/nfs/musik/electro/minimal/2010/2nd_Act-No_Cool-(FR_006)-WEB-2010-UMT/10-2nd_act-sunday-umt.mp3",
-    "/mnt/nfs/musik/electro/minimal/SAMPLER/VA_-_Play_01_Live-Mixed_By_Oliver_Huntemann-Promo_CD-2007-JFK/01 Full Clip.mp3",
-    "/mnt/nfs/musik/electro/minimal/SAMPLER/VA - Cafe Del Mar - 25 Anniversary (1980-2005)/Marc Puig - To Start Anew.mp3",
-    "/mnt/nfs/musik/electro/minimal/2007/Analogue_Audio_Association_-_Zangenhand-(PR014)-Vinyl-2007-SQ/b2_analogue_audio_association_-_die_kreisbeschleunigung_der_dinge.mp3",
-    "/mnt/nfs/musik/electro/minimal/2009/Mihalis_Safras_-_Cry_for_The_Last_Dance_(TRAPEZLTDCD1)-2009-gEm/09-mihalis_safras_-_smells_like_paradise-gem.mp3",
-    "/mnt/nfs/musik/electro/minimal/2008/Format B - 2Quite (Original Mix).mp3",
-    "/mnt/nfs/musik/electro/minimal/2007/dubfire/01. UNKLE - Hold My Hand (Dubfire Remix).mp3",
-    "/mnt/nfs/musik/electro/minimal/2008/Gamma Player Compilation Vol. 1 - The Universe By Night/13. Jeff Mills - Micro Terra.mp3",
-    "/mnt/nfs/musik/electro/minimal/Artists/M/minilogue/Minilogue-Hitchhikers_Choice_EP-CDS-2006-MNS/01-minilogue-hitchhikers_choice.mp3",
-    "/mnt/nfs/musik/electro/minimal/SAMPLER/VA-Minimal_Techno_Vol_2__Mixed_By_Steffen_Altmeyer_And_Mario_Kalkkuhl-(ZYX81990-2)-2CD-2007-BF/tracks 2/07 Helen Cornell.mp3"
+    "/mnt/nfs/musik/electro/tech/Pan Pot - Confronted [zippyaudio6.com].mp3",
+    "/mnt/nfs/musik/electro/tech/Sofi Tukker - Drinkee (R3ckzet Booty) FREE DOWNLOAD.mp3",
+    "/mnt/nfs/musik/electro/tech/Sascha Braemer - People (Original Mix).flac",
+    "/mnt/nfs/musik/electro/tech/Soleeman - Equinox (In-DikA Remix) [Minimal Techno].mp3",
+    "/mnt/nfs/musik/electro/tech/N To - The Sand Dealer.mp3"
   ],
   "mix": {
     "crossfade_sec": 8.0,
     "beat_sync": true,
-    "use_mid_slice": false,
+    "use_mid_slice": true,
     "use_transition_preview": false,
-    "slice_sec": 30,
+    "slice_sec": 45,
+    "slice_mode": "auto_tensor",
+    "min_slice_sec": 30,
+    "max_slice_sec": 150,
     "transition_preview_sec": 20,
     "target_lufs": -14.0
   },
@@ -33,7 +31,8 @@
     "pipe_cycle_sec": 10.0,
     "pipe_cmd": "python3 /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/src/sdl2_console_pipe.py --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio}",
     "pipe_pix_fmt": "rgba",
-    "preset": "draft"
+    "preset": "draft",
+    "crf": 0
   },
   "execution": {
     "target": "ssh",
