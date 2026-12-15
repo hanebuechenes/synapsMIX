@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "playlist": [
+    "/mnt/nfs/musik/electro/techno/sampler/~2006~/VA-Electrochoc_Vol._01-2CD-2006-SAW/206-baxter_baxter-straylight.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/VA-Best_Of_Treibstoff_2009-WEB-2009-WEB/08-sarah_goldfarb-grass_band.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/~2007~/VA-Cocoon_Compilation_G-(CORCD013)-CDA-2007-wAx/01-mymy-fast_freeze.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/va_-_chronika_chapter_iii-compiled_by_alex_tolstey-2008-upe/03-fuzzion_-_free_tibet-upe.mp3"
+  ],
+  "mix": {
+    "crossfade_sec": 16.0,
+    "beat_sync": true,
+    "use_mid_slice": false,
+    "use_transition_preview": false,
+    "slice_sec": 60,
+    "slice_mode": "auto_tensor",
+    "min_slice_sec": 30,
+    "max_slice_sec": 150,
+    "transition_preview_sec": 20,
+    "target_lufs": -14.0
+  },
+  "overlay": {
+    "style": "telemetry",
+    "crew_name": "synapsLABS",
+    "custom_text": ""
+  },
+  "visual": {
+    "backend": "pipe",
+    "visual_mode": "spectrum",
+    "pipe_mode": "console",
+    "pipe_cycle_sec": 10.0,
+    "pipe_cmd": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/bin/projectm_pipe --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio} --preset-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-cream-of-the-crop --texture-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-milkdrop-texture-pack/textures",
+    "pipe_pix_fmt": "rgba",
+    "preset": "draft",
+    "crf": 35
+  },
+  "execution": {
+    "target": "local",
+    "ssh_host": "root@10.1.1.190",
+    "ssh_dir": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX"
+  }
+}

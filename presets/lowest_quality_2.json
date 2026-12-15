@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "playlist": [
+    "/mnt/nfs/musik/electro/techno/techno/2010/Kill_Minimal-Nuevos_Aires-(STD032)-WEB-2010-CBR/05-kill_minimal-nuevos_aires_(kristina_remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[SOMADA082] Soma Compilation 2010 (2010)/07 Gary Beck - Tijuana.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Beaner--Little_Helpers_04-(LITTLEHELPERS04)-WEB-2010-SiBERiA/04-beaner--little_helper_4-4-siberia.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[RSPDIGI044] Maetrik and Maceo Plex - Clubs EP (2009)/02 Maetrik and Maceo Plex - Fused.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[GIANT40] Pascal Vert - Ex And Hopp (2009)/01 Pascal Vert - Ex And Hopp (Super Flus Becks And Popp remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Aberrant-Kirkbrides_Dungeon-(REKD005X)-WEB-2010-WEB/02-aberrant-heatbeams.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[MALATOID056] Giovanni Damico - Clikclak Orchestra (2010)/02 Giovanni Damico - Deep Relief.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Francis_Blaid-Technokol_Glue-(FIN023)-WEB-2010-wWs/01-francis_blaid-technokol-wws.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Solee-Nocturnal_Flowers-(PARQUETCD002)-WEB-2010-wWs/06-solee-open_air-wws.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[TRAUM114] Applescal - A Slaves Commitment Remixes (2009)/04 Applescal - In The Mirror (Arjuna Schiks remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Stefano_Frisoni-Trip-(EYE063)-WEB-2010-CBR/02-stefano_frisoni-trip_(artistic_remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[ABZ021] Baramuda - A New Dawn & Roll It Over (2009)/01 Baramuda - A New Dawn (Original mix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[1605-009] Umek and Sinisa Lukic - Blinking Indicator EP (2009)/02 Umek and Sinisa Lukic - Hero Bill.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[Littlebus004] The Selph - Libre y Consciente e.p/The Selph - 06 Social Identity (Dana Ruh Remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[FV022] Perfect Stranger - Prata Da Casa EP (2010)/01 Perfect Stranger - Prata Da Casa.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[MBD014] Cardo & Elia - Summer EP (2010)/01 Cardo & Elia - Summer (Original mix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[AT105] Niko Schwind - The Autistic Disco (2009)/03 Niko Schwind - To Your Heart.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[QRZ010] Paul Ritch - Canniballs EP (2010)/03 Paul Ritch - The Growler.mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/Virgil_Enzinger_and_Alessio_Mereu_-_Hydrant-(DERHUT08)-WEB-2010-WiTF/02-virgil_enzinger_and_alessio_mereu_-_hydrant_(nicolas_duvoisin_remix).mp3",
+    "/mnt/nfs/musik/electro/techno/techno/2010/[SVT035] Sascha Braemer - Ghost Hand (2009)/03 Sascha Braemer - Guitar Man.mp3"
+  ],
+  "mix": {
+    "crossfade_sec": 16.0,
+    "beat_sync": true,
+    "use_mid_slice": true,
+    "use_transition_preview": false,
+    "slice_sec": 60,
+    "slice_mode": "fixed",
+    "min_slice_sec": 30,
+    "max_slice_sec": 150,
+    "transition_preview_sec": 20,
+    "target_lufs": -14.0
+  },
+  "overlay": {
+    "style": "telemetry",
+    "crew_name": "synapsLABS",
+    "custom_text": ""
+  },
+  "visual": {
+    "backend": "pipe",
+    "visual_mode": "spectrum",
+    "pipe_mode": "console",
+    "pipe_cycle_sec": 10.0,
+    "pipe_cmd": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/bin/projectm_pipe --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio} --preset-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-cream-of-the-crop --texture-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-milkdrop-texture-pack/textures",
+    "pipe_pix_fmt": "rgb24",
+    "preset": "draft",
+    "crf": 35
+  },
+  "execution": {
+    "target": "local",
+    "ssh_host": "root@10.1.1.190",
+    "ssh_dir": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX"
+  }
+}
