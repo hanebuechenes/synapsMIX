@@ -127,6 +127,9 @@ def run_pipeline_remote_ssh(
     crf: int | None = None,
 ) -> dict[str, Path]:
     """Execute the pipeline on a remote host (e.g. Proxmox CT) via SSH."""
+    import subprocess
+    import threading
+
     if not remote_ssh.strip():
         raise ValueError("Kein Remote-SSH-Ziel (z. B. user@ct-ip) angegeben.")
     if not tracks:
@@ -136,13 +139,21 @@ def run_pipeline_remote_ssh(
     remote_work = f"{r_dir}/work"
     remote_export = f"{r_dir}/export"
     remote_venv_py = f"{r_dir}/.venv/bin/python3"
-    fallback_venv_py = "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/.venv/bin/python3"
     remote_script = f"{r_dir}/src/pipeline.py"
 
+    safe_preset = (
+        str(preset)
+        if str(preset) in ("draft", "final")
+        else ("final" if any(k in str(preset).lower() for k in ("1080", "4k", "final", "hq")) else "draft")
+    )
+    safe_overlay = (
+        str(overlay_style)
+        if str(overlay_style) in ("minimal", "lower_third", "telemetry", "off")
+        else "telemetry"
+    )
+
     cli_parts: list[str] = [
-        f"if [ -x {shlex.quote(remote_venv_py)} ]; then PY={shlex.quote(remote_venv_py)}; "
-        f"elif [ -x {shlex.quote(fallback_venv_py)} ]; then PY={shlex.quote(fallback_venv_py)}; "
-        f"else PY=python3; fi;",
+        f"if [ -x {shlex.quote(remote_venv_py)} ]; then PY={shlex.quote(remote_venv_py)}; else PY=python3; fi;",
         f"cd {shlex.quote(r_dir)} &&",
         "PYTHONPATH=src",
         "PYTHONWARNINGS=ignore",
@@ -153,7 +164,7 @@ def run_pipeline_remote_ssh(
         "--lufs",
         shlex.quote(str(target_lufs)),
         "--preset",
-        shlex.quote(str(preset) if str(preset) in ("draft", "final") else ("final" if any(k in str(preset).lower() for k in ("1080", "4k", "final", "hq")) else "draft")),
+        shlex.quote(safe_preset),
         *(["--crf", shlex.quote(str(crf))] if crf is not None else []),
         "--visual-mode",
         shlex.quote(str(visual_mode)),
@@ -180,7 +191,7 @@ def run_pipeline_remote_ssh(
         "--mode-cycle",
         shlex.quote(str(mode_cycle_sec)),
         "--overlay-style",
-        shlex.quote(str(overlay_style) if str(overlay_style) in ("minimal", "lower_third", "telemetry", "off") else "telemetry"),
+        shlex.quote(safe_overlay),
         "--crew-name",
         shlex.quote(str(crew_name)),
         "--custom-text",
@@ -202,75 +213,99 @@ def run_pipeline_remote_ssh(
     remote_cmd = " ".join(cli_parts)
     ssh_cmd = [
         "ssh",
+        "-n",
         "-o",
         "BatchMode=yes",
         "-o",
         "StrictHostKeyChecking=accept-new",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=4",
         remote_ssh.strip(),
         remote_cmd,
     ]
 
-    import subprocess
-
     proc = subprocess.Popen(
         ssh_cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stderr=subprocess.PIPE,
         text=True,
         bufsize=1,
+        start_new_session=True,
     )
 
     mp4_found: Path | None = None
     mix_wav_found: Path | None = None
     tracklist_found: Path | None = None
     analysis_found: Path | None = None
+    state_lock = threading.Lock()
 
-    if proc.stdout is not None:
-        for raw_line in proc.stdout:
-            line = raw_line.rstrip("\r\n")
-            print(line, flush=True)
-            if "FERTIG -> MP4:" in line:
-                val = line.split("FERTIG -> MP4:", 1)[1].strip()
-                if val and val.lower() != "none":
-                    mp4_found = Path(val)
-            elif "MP4:" in line and mp4_found is None:
-                val = line.split("MP4:", 1)[1].strip()
-                if val and val.lower() != "none":
-                    mp4_found = Path(val)
-            elif "Mix-WAV:" in line:
-                val = line.split("Mix-WAV:", 1)[1].strip()
-                if val and val.lower() != "none":
-                    mix_wav_found = Path(val)
-            elif "Tracklist:" in line:
-                val = line.split("Tracklist:", 1)[1].strip()
-                if val and val.lower() != "none":
-                    tracklist_found = Path(val)
-            elif "Analyse:" in line:
-                val = line.split("Analyse:", 1)[1].strip()
-                if val and val.lower() != "none":
-                    analysis_found = Path(val)
+    def _consume_stream(stream, is_stderr: bool) -> None:
+        nonlocal mp4_found, mix_wav_found, tracklist_found, analysis_found
+        if stream is None:
+            return
+        try:
+            for raw_line in stream:
+                line = raw_line.rstrip("\r\n")
+                print(line, flush=True)
+                if is_stderr:
+                    continue
+                with state_lock:
+                    if "FERTIG -> MP4:" in line:
+                        val = line.split("FERTIG -> MP4:", 1)[1].strip()
+                        if val and val.lower() != "none":
+                            mp4_found = Path(val)
+                    elif "MP4:" in line and mp4_found is None:
+                        val = line.split("MP4:", 1)[1].strip()
+                        if val and val.lower() != "none":
+                            mp4_found = Path(val)
+                    elif "Mix-WAV:" in line:
+                        val = line.split("Mix-WAV:", 1)[1].strip()
+                        if val and val.lower() != "none":
+                            mix_wav_found = Path(val)
+                    elif "Tracklist:" in line:
+                        val = line.split("Tracklist:", 1)[1].strip()
+                        if val and val.lower() != "none":
+                            tracklist_found = Path(val)
+                    elif "Analyse:" in line:
+                        val = line.split("Analyse:", 1)[1].strip()
+                        if val and val.lower() != "none":
+                            analysis_found = Path(val)
+        finally:
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+    t_out = threading.Thread(target=_consume_stream, args=(proc.stdout, False), daemon=True)
+    t_err = threading.Thread(target=_consume_stream, args=(proc.stderr, True), daemon=True)
+    t_out.start()
+    t_err.start()
 
     rc = proc.wait()
+    t_out.join(timeout=5.0)
+    t_err.join(timeout=5.0)
+
     if rc != 0:
         raise RuntimeError(f"Remote-Pipeline auf {remote_ssh} fehlgeschlagen (Exit-Code {rc}).")
 
     if mp4_found is None:
-        safe_preset = (
-            str(preset)
-            if str(preset) in ("draft", "final")
-            else ("final" if any(k in str(preset).lower() for k in ("1080", "4k", "final", "hq")) else "draft")
-        )
         candidate = Path(remote_export) / f"synapsmix_{safe_preset}_{visual_mode}.mp4"
         if candidate.exists():
             mp4_found = candidate
 
-    return {
-        "analysis": analysis_found,
-        "mix_wav": mix_wav_found,
-        "tracklist": tracklist_found,
-        "mp4": mp4_found,
-    }
-
+    outputs: dict[str, Path] = {}
+    if mp4_found is not None:
+        outputs["mp4"] = mp4_found
+    if mix_wav_found is not None:
+        outputs["mix_wav"] = mix_wav_found
+    if tracklist_found is not None:
+        outputs["tracklist"] = tracklist_found
+    if analysis_found is not None:
+        outputs["analysis"] = analysis_found
+    return outputs
 
 def _extract_mid_slices(
     tracks: list[Path],

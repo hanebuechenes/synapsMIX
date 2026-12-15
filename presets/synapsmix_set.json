@@ -1,15 +1,20 @@
 {
   "version": 1,
   "playlist": [
-    "/mnt/nfs/musik/electro/tech/Soleeman - Equinox (In-DikA Remix) [Minimal Techno].mp3",
-    "/mnt/nfs/musik/electro/tech/N To - The Sand Dealer.mp3"
+    "/mnt/nfs/musik/electro/techno/sampler/VA-Swedish_Silver_(DC10YEARS)-2xVinyl-2006-BF/c1-adam_beyer-swedish_silver.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/~2007~/Electro-Minimal-Tech.Pack 26-Minimal Mushrooms-2007-dirty/DC - Devil in My Head (Minimal Tech Mix).mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/VA_-_1_Year_and_365_Days-(MTIEFDIG008)-WEB-2009-WiTF/04-solar_and_poppcke_-_useless_beauty.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/The_Best_in_Minimal_Techno_Volume_2_3CD_EPIDEM.RU/109_carsten_schorr_and_auto_matt_sportschuh.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/~2009~/VA-The.Beatport.Award.Winners-WEB-2009-wWs/05-steve_mac_and_paul_harris-you_(tom_novy_remix)-wws.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/~2009~/VA-Minimal_Environment_Vol_02-WEB-2009-wWs_iNT/05-flash_royal-mackentacker_(original_mix)-wws.mp3",
+    "/mnt/nfs/musik/electro/techno/sampler/~2007~/VA_-_Amnesia_Ibiza_DJ_Sessions_Vol_3__Mixed_By_Tocadisco_And_Brian_Cox-2CD-2007-SND/Tocadisco tracks/08 Time After Time.mp3"
   ],
   "mix": {
-    "crossfade_sec": 8.0,
+    "crossfade_sec": 16.0,
     "beat_sync": true,
     "use_mid_slice": true,
     "use_transition_preview": false,
-    "slice_sec": 45,
+    "slice_sec": 60,
     "slice_mode": "auto_tensor",
     "min_slice_sec": 30,
     "max_slice_sec": 150,
@@ -29,7 +34,7 @@
     "pipe_cmd": "/home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/bin/projectm_pipe --width {width} --height {height} --fps {fps} --duration {duration} --audio {audio} --preset-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-cream-of-the-crop --texture-dir /home/cyrano/data/cloud.local.lan/Code/apps/synapsMIX/assets/projectm/presets-milkdrop-texture-pack/textures",
     "pipe_pix_fmt": "rgba",
     "preset": "final",
-    "crf": 18
+    "crf": 11
   },
   "execution": {
     "target": "ssh",

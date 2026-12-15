@@ -170,6 +170,8 @@ def _export_with_pipe(
         ]
     )
 
+    import threading
+
     ff_proc = subprocess.Popen(
         ffmpeg_cmd,
         stdin=producer.stdout,
@@ -177,8 +179,35 @@ def _export_with_pipe(
     )
     producer.stdout.close()
 
+    prod_err_chunks: list[bytes] = []
+
+    def _drain_producer_stderr() -> None:
+        if producer.stderr is None:
+            return
+        try:
+            while True:
+                chunk = producer.stderr.read(65536)
+                if not chunk:
+                    break
+                prod_err_chunks.append(chunk)
+        finally:
+            try:
+                producer.stderr.close()
+            except OSError:
+                pass
+
+    err_thread = threading.Thread(target=_drain_producer_stderr, daemon=True)
+    err_thread.start()
+
     _, ff_err = ff_proc.communicate()
-    _, prod_err = producer.communicate()
+    if producer.stdin is not None:
+        try:
+            producer.stdin.close()
+        except OSError:
+            pass
+    producer.wait()
+    err_thread.join(timeout=5.0)
+    prod_err = b"".join(prod_err_chunks)
 
     if ff_proc.returncode != 0:
         err_txt = (ff_err or b"").decode("utf-8", errors="replace").strip()

@@ -55,21 +55,44 @@ static bool load_wav_pcm16(const std::string& path, WavData& out) {
 
         if (std::strncmp(sub_id, "fmt ", 4) == 0) {
             std::vector<char> fmt_buf(sub_size);
-            f.read(fmt_buf.data(), sub_size);
+            f.read(fmt_buf.data(), static_cast<std::streamsize>(sub_size));
             if (sub_size >= 16) {
                 std::memcpy(&audio_format, fmt_buf.data() + 0, 2);
                 std::memcpy(&num_channels, fmt_buf.data() + 2, 2);
                 std::memcpy(&sample_rate, fmt_buf.data() + 4, 4);
                 std::memcpy(&bits_per_sample, fmt_buf.data() + 14, 2);
+                if (audio_format == 65534 && sub_size >= 26) {
+                    uint16_t sub_fmt = 0;
+                    std::memcpy(&sub_fmt, fmt_buf.data() + 24, 2);
+                    audio_format = sub_fmt;
+                }
                 fmt_ok = true;
             }
         } else if (std::strncmp(sub_id, "data", 4) == 0) {
-            if (!fmt_ok || audio_format != 1 || bits_per_sample != 16 || num_channels == 0) {
+            if (!fmt_ok || audio_format != 1 || num_channels == 0) {
                 return false;
             }
-            size_t count = sub_size / sizeof(int16_t);
-            out.samples_i16.resize(count);
-            f.read(reinterpret_cast<char*>(out.samples_i16.data()), count * sizeof(int16_t));
+            if (bits_per_sample == 16) {
+                size_t count = sub_size / sizeof(int16_t);
+                out.samples_i16.resize(count);
+                f.read(reinterpret_cast<char*>(out.samples_i16.data()), count * sizeof(int16_t));
+            } else if (bits_per_sample == 24) {
+                size_t count = sub_size / 3;
+                std::vector<uint8_t> raw24(count * 3);
+                f.read(reinterpret_cast<char*>(raw24.data()), static_cast<std::streamsize>(raw24.size()));
+                out.samples_i16.resize(count);
+                for (size_t i = 0; i < count; ++i) {
+                    int32_t s24 = static_cast<int32_t>(raw24[i * 3]) |
+                                  (static_cast<int32_t>(raw24[i * 3 + 1]) << 8) |
+                                  (static_cast<int32_t>(raw24[i * 3 + 2]) << 16);
+                    if (s24 & 0x00800000) {
+                        s24 |= ~0x00FFFFFF;
+                    }
+                    out.samples_i16[i] = static_cast<int16_t>(s24 >> 8);
+                }
+            } else {
+                return false;
+            }
             out.sample_rate = static_cast<int>(sample_rate);
             out.channels = static_cast<int>(num_channels);
             out.bits_per_sample = static_cast<int>(bits_per_sample);
@@ -81,7 +104,7 @@ static bool load_wav_pcm16(const std::string& path, WavData& out) {
     return false;
 }
 
-static void write_all_stdout(const uint8_t* data, size_t bytes) {
+static bool write_all_stdout(const uint8_t* data, size_t bytes) {
     size_t written = 0;
     while (written < bytes) {
         size_t n = std::fwrite(data + written, 1, bytes - written, stdout);
@@ -89,10 +112,11 @@ static void write_all_stdout(const uint8_t* data, size_t bytes) {
             if (std::ferror(stdout)) {
                 std::clearerr(stdout);
             }
-            break;
+            return false;
         }
         written += n;
     }
+    return true;
 }
 
 int main(int argc, char** argv) {
@@ -279,7 +303,10 @@ int main(int argc, char** argv) {
             std::memcpy(bot, row_buf.data(), static_cast<size_t>(width) * 4);
         }
 
-        write_all_stdout(rgba.data(), rgba.size());
+        if (!write_all_stdout(rgba.data(), rgba.size())) {
+            std::cerr << "stdout-Pipe geschlossen/fehlerhaft bei Frame " << f << ", breche Render ab.\n";
+            break;
+        }
     }
 
     std::fflush(stdout);
