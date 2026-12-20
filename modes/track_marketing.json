@@ -1,0 +1,17 @@
+{
+  "mode": "track_marketing",
+  "aspect": "9:16",
+  "resolution": [1080, 1920],
+  "fps": 60,
+  "master_lufs": -14.0,
+  "clip_policy": "hook_window",
+  "hook_default_sec": [0.0, 15.0],
+  "visual_mode": "audio_reactive",
+  "vsp_sidecar": "optional",
+  "overlays": {
+    "title": true,
+    "bpm_key": true,
+    "safe_zone_cta": true
+  },
+  "output_subdir": "marketing"
+}

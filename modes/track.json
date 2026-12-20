@@ -1,0 +1,16 @@
+{
+  "mode": "track",
+  "aspect": "16:9",
+  "resolution": [1920, 1080],
+  "fps": 60,
+  "master_lufs": -14.0,
+  "clip_policy": "full",
+  "visual_mode": "audio_reactive",
+  "vsp_sidecar": "optional",
+  "overlays": {
+    "title": true,
+    "bpm_key": true,
+    "safe_zone_cta": false
+  },
+  "output_subdir": "track"
+}

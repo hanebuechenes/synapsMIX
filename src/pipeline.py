@@ -491,12 +491,21 @@ def run_pipeline(
             import shutil
             shutil.rmtree(mid_tmp_dir, ignore_errors=True)
     safe_preset = preset if preset in PRESETS else ("1080p60" if "1080p60" in PRESETS else next(iter(PRESETS)))
-    out_mp4 = export_dir / f"synapsmix_{safe_preset}_{visual_mode}.mp4"
+    _sub = os.environ.get("SYNAPSMIX_EXPORT_SUBDIR", "").strip()
+    _mode = os.environ.get("SYNAPSMIX_MODE", "").strip()
+    _target_dir = (export_dir / _sub) if _sub else export_dir
+    _target_dir.mkdir(parents=True, exist_ok=True)
+    _stem = f"synapsmix_{_mode}_{safe_preset}_{visual_mode}" if _mode else f"synapsmix_{safe_preset}_{visual_mode}"
+    out_mp4 = _target_dir / f"{_stem}.mp4"
+    _res_w = int(os.environ["SYNAPSMIX_WIDTH"]) if os.environ.get("SYNAPSMIX_WIDTH", "").isdigit() else None
+    _res_h = int(os.environ["SYNAPSMIX_HEIGHT"]) if os.environ.get("SYNAPSMIX_HEIGHT", "").isdigit() else None
     exported_mp4 = export_mix_video(
         audio_wav=norm_wav,
         out_mp4=out_mp4,
         preset_name=safe_preset,
         visual_mode=visual_mode,
+        width=_res_w,
+        height=_res_h,
         backend=backend,
         pipe_cmd=pipe_cmd,
         pipe_pix_fmt=pipe_pix_fmt,
@@ -549,6 +558,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Zielverzeichnis für den NFS-Export (leer lassen zum Deaktivieren)",
     )
     parser.add_argument("--preset", choices=list(PRESETS.keys()), default="1080p60")
+    parser.add_argument("--mode", choices=["track", "track_marketing", "pack_trailer", "dj_mix"], default=None)
+    parser.add_argument("--resolved", default=None)
     parser.add_argument("--visual-mode", choices=["spectrum", "waves"], default="spectrum")
     parser.add_argument("--slice-mode", choices=["fixed", "auto_tensor"], default="auto_tensor", help="Ausschnitt-Längenselektor: fixed oder auto_tensor")
     parser.add_argument("--slice-sec", type=float, default=60.0, help="Basis-Ausschnittlänge in Sekunden (0 = ganz)")
@@ -612,9 +623,85 @@ def _push_to_nfs(mp4_path: Path, nfs_dir: Path = Path("/mnt/nfs/musik/1MIXES")) 
         print(f"[NFS][Warnung] Konnte {mp4_path} nicht nach {nfs_dir} kopieren: {exc}")
         return None
 
+
+
+def _extract_resolved_render(resolved_cfg: dict | None) -> tuple[int | None, int | None, str | None, str | None]:
+    if not isinstance(resolved_cfg, dict):
+        return None, None, None, None
+    render = resolved_cfg.get("render") if isinstance(resolved_cfg.get("render"), dict) else {}
+    res = render.get("resolution")
+    w = int(res[0]) if isinstance(res, (list, tuple)) and len(res) >= 2 else None
+    h = int(res[1]) if isinstance(res, (list, tuple)) and len(res) >= 2 else None
+    subdir = render.get("output_subdir") if isinstance(render.get("output_subdir"), str) and render.get("output_subdir") else None
+    mode = resolved_cfg.get("mode") if isinstance(resolved_cfg.get("mode"), str) and resolved_cfg.get("mode") else None
+    return w, h, subdir, mode
+
+def materialize_resolved_tracks(resolved_cfg: dict, out_dir: Path) -> list[Path]:
+    import shutil
+    import subprocess
+
+    items = resolved_cfg.get("items") or []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ffmpeg_bin = shutil.which("ffmpeg")
+    tracks: list[Path] = []
+
+    for idx, item in enumerate(items):
+        raw_file = item.get("file") or ""
+        if not raw_file:
+            continue
+        src_path = Path(raw_file)
+        if not src_path.is_file():
+            continue
+
+        start_s = float(item.get("start_sec") or 0.0)
+        end_val = item.get("end_sec")
+        if end_val is None or not ffmpeg_bin:
+            tracks.append(src_path.resolve())
+            continue
+
+        dur = max(0.25, float(end_val) - start_s)
+        dst_path = out_dir / f"{idx:02d}_{src_path.stem}_slice.wav"
+        fade_out_start = max(0.0, dur - 0.08)
+        cmd = [
+            ffmpeg_bin, "-y", "-v", "error",
+            "-ss", f"{start_s:.3f}",
+            "-t", f"{dur:.3f}",
+            "-i", str(src_path),
+            "-af", f"afade=t=in:st=0:d=0.01,afade=t=out:st={fade_out_start:.3f}:d=0.08",
+            "-c:a", "pcm_s24le", "-ar", "48000",
+            str(dst_path),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode == 0 and dst_path.is_file():
+            tracks.append(dst_path.resolve())
+        else:
+            tracks.append(src_path.resolve())
+
+    return tracks
+
 def main(argv: list[str] | None = None) -> None:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    resolved_cfg = None
+    effective_preset = args.preset
+    if args.resolved:
+        r_path = Path(args.resolved)
+        if not r_path.is_file():
+            raise SystemExit(f"Resolved-Datei nicht gefunden: {r_path}")
+        resolved_cfg = json.loads(r_path.read_text(encoding="utf-8"))
+        r_render = resolved_cfg.get("render") if isinstance(resolved_cfg.get("render"), dict) else {}
+        r_fps = int(r_render.get("fps", 60) or 60)
+        presets_map = globals().get("PRESETS")
+        if not isinstance(presets_map, dict):
+            try:
+                from exporter import PRESETS as presets_map  # type: ignore
+            except Exception:
+                presets_map = {}
+        if "1080p60" in presets_map:
+            effective_preset = "1080p60" if r_fps >= 60 else args.preset
+        elif "final" in presets_map:
+            effective_preset = "final"
+
 
     if args.random_count > 0:
         tracks = select_random_tracks(args.inputs, args.random_count)
@@ -623,6 +710,21 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(
                 f"Keine Audio-Dateien für --random-count {args.random_count} in '{scan_hint}' gefunden."
             )
+    elif resolved_cfg is not None:
+        if args.mode is None and isinstance(resolved_cfg.get("mode"), str):
+            args.mode = resolved_cfg["mode"]
+        tracks = materialize_resolved_tracks(
+            resolved_cfg,
+            Path(__file__).resolve().parent.parent / "work" / "resolved_slices",
+        )
+        res_w, res_h, res_subdir, res_mode = _extract_resolved_render(resolved_cfg)
+        if res_w and res_h:
+            os.environ["SYNAPSMIX_WIDTH"] = str(res_w)
+            os.environ["SYNAPSMIX_HEIGHT"] = str(res_h)
+        if res_subdir:
+            os.environ["SYNAPSMIX_EXPORT_SUBDIR"] = res_subdir
+        if res_mode:
+            os.environ["SYNAPSMIX_MODE"] = res_mode
     elif args.inputs:
         tracks = [Path(p).expanduser().resolve() for p in args.inputs]
     else:
@@ -642,7 +744,7 @@ def main(argv: list[str] | None = None) -> None:
             tracks=tracks,
             crossfade_sec=args.crossfade,
             target_lufs=args.lufs,
-            preset=args.preset,
+            preset=effective_preset,
             visual_mode=args.visual_mode,
             slice_sec=args.slice_sec,
             mid_slice=args.mid_slice,
@@ -675,7 +777,7 @@ def main(argv: list[str] | None = None) -> None:
             tracks=tracks,
             crossfade_sec=args.crossfade,
             target_lufs=args.lufs,
-            preset=args.preset,
+            preset=effective_preset,
             visual_mode=args.visual_mode,
             nfs_dir=(args.nfs_dir if str(args.nfs_dir).strip() else None),
             slice_sec=args.slice_sec,
