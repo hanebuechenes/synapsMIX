@@ -485,7 +485,21 @@ def run_pipeline(
             mix_kwargs["track_labels"] = track_labels
 
         build_smart_mix(**mix_kwargs)
-        two_pass_loudnorm(in_wav=raw_wav, out_wav=norm_wav, target_i=target_lufs)
+        _norm_mode = os.environ.get("SYNAPSMIX_NORMALIZE_MODE", "").strip().lower()
+        _no_loudnorm = os.environ.get("SYNAPSMIX_NO_LOUDNORM", "").strip().lower() in {"1", "true", "yes"}
+        if _no_loudnorm or _norm_mode in {"peak", "peak_headroom", "none", "bypass"}:
+            import subprocess
+            subprocess.run(
+                [
+                    "ffmpeg", "-hide_banner", "-y", "-i", str(raw_wav),
+                    "-c:a", "pcm_s24le",
+                    "-af", "alimiter=limit=-1.5dB:level=disabled",
+                    str(norm_wav),
+                ],
+                check=True,
+            )
+        else:
+            two_pass_loudnorm(in_wav=raw_wav, out_wav=norm_wav, target_i=target_lufs)
     finally:
         if mid_tmp_dir is not None:
             import shutil
@@ -680,135 +694,149 @@ def materialize_resolved_tracks(resolved_cfg: dict, out_dir: Path) -> list[Path]
     return tracks
 
 def main(argv: list[str] | None = None) -> None:
-    parser = _build_parser()
-    args = parser.parse_args(argv)
-    resolved_cfg = None
-    effective_preset = args.preset
-    if args.resolved:
-        r_path = Path(args.resolved)
-        if not r_path.is_file():
-            raise SystemExit(f"Resolved-Datei nicht gefunden: {r_path}")
-        resolved_cfg = json.loads(r_path.read_text(encoding="utf-8"))
-        r_render = resolved_cfg.get("render") if isinstance(resolved_cfg.get("render"), dict) else {}
-        r_fps = int(r_render.get("fps", 60) or 60)
-        presets_map = globals().get("PRESETS")
-        if not isinstance(presets_map, dict):
-            try:
-                from exporter import PRESETS as presets_map  # type: ignore
-            except Exception:
-                presets_map = {}
-        if "1080p60" in presets_map:
-            effective_preset = "1080p60" if r_fps >= 60 else args.preset
-        elif "final" in presets_map:
-            effective_preset = "final"
-
-
-    if args.random_count > 0:
-        tracks = select_random_tracks(args.inputs, args.random_count)
-        if not tracks:
-            scan_hint = ", ".join(args.inputs) if args.inputs else str(DEFAULT_AUDIO_DIR)
-            raise SystemExit(
-                f"Keine Audio-Dateien für --random-count {args.random_count} in '{scan_hint}' gefunden."
-            )
-    elif resolved_cfg is not None:
-        if args.mode is None and isinstance(resolved_cfg.get("mode"), str):
-            args.mode = resolved_cfg["mode"]
-        tracks = materialize_resolved_tracks(
-            resolved_cfg,
-            Path(__file__).resolve().parent.parent / "work" / "resolved_slices",
-        )
-        res_w, res_h, res_subdir, res_mode = _extract_resolved_render(resolved_cfg)
-        if res_w and res_h:
-            os.environ["SYNAPSMIX_WIDTH"] = str(res_w)
-            os.environ["SYNAPSMIX_HEIGHT"] = str(res_h)
-        if res_subdir:
-            os.environ["SYNAPSMIX_EXPORT_SUBDIR"] = res_subdir
-        if res_mode:
-            os.environ["SYNAPSMIX_MODE"] = res_mode
-    elif args.inputs:
-        tracks = [Path(p).expanduser().resolve() for p in args.inputs]
-    else:
-        tracks = discover_audio_files(DEFAULT_AUDIO_DIR)
-
-    pipe_cmd = args.pipe_cmd
-    if args.backend == "pipe" and pipe_cmd:
-        if "--mode" not in pipe_cmd:
-            pipe_cmd = f"{pipe_cmd} --mode {shlex.quote(args.pipe_mode)}"
-        if args.mode_cycle > 0.0 and "--mode-cycle" not in pipe_cmd:
-            pipe_cmd = f"{pipe_cmd} --mode-cycle {shlex.quote(f'{args.mode_cycle:g}')}"
-
-    if args.remote_ssh.strip():
-        outputs = run_pipeline_remote_ssh(
-            remote_ssh=args.remote_ssh.strip(),
-            remote_project_dir=args.remote_dir.strip() or str(PROJECT_DIR),
-            tracks=tracks,
-            crossfade_sec=args.crossfade,
-            target_lufs=args.lufs,
-            preset=effective_preset,
-            visual_mode=args.visual_mode,
-            slice_sec=args.slice_sec,
-            mid_slice=args.mid_slice,
-            slice_mode=args.slice_mode,
-            min_slice_sec=args.min_slice_sec,
-            max_slice_sec=args.max_slice_sec,
-            transition_preview_sec=args.transition_preview_sec,
-            beat_sync=not args.no_beat_sync,
-            backend=args.backend,
-            pipe_cmd=pipe_cmd,
-            pipe_pix_fmt=args.pipe_pix_fmt,
-            pipe_mode=args.pipe_mode,
-            mode_cycle_sec=float(args.mode_cycle),
-            overlay_style=args.overlay_style,
-            crew_name=args.crew_name,
-            custom_text=args.custom_text,
-        transition_mode=args.transition_mode,
-        smart_crossfade=args.smart_crossfade,
-        )
-        print(json.dumps({k: str(v) for k, v in outputs.items()}, indent=2, ensure_ascii=False))
-        return
-
-    prev_mode = os.environ.get("SYNAPSMIX_VISUAL_MODE")
-    prev_cycle = os.environ.get("SYNAPSMIX_MODE_CYCLE")
-    os.environ["SYNAPSMIX_VISUAL_MODE"] = args.pipe_mode
-    os.environ["SYNAPSMIX_MODE_CYCLE"] = f"{float(args.mode_cycle):g}"
-
+    _synapsmix_env_keys = (
+        "SYNAPSMIX_WIDTH",
+        "SYNAPSMIX_HEIGHT",
+        "SYNAPSMIX_EXPORT_SUBDIR",
+        "SYNAPSMIX_MODE",
+    )
+    _prev_synapsmix_env = {k: os.environ.get(k) for k in _synapsmix_env_keys}
     try:
-        outputs = run_pipeline(
-            tracks=tracks,
-            crossfade_sec=args.crossfade,
-            target_lufs=args.lufs,
-            preset=effective_preset,
-            visual_mode=args.visual_mode,
-            nfs_dir=(args.nfs_dir if str(args.nfs_dir).strip() else None),
-            slice_sec=args.slice_sec,
-            mid_slice=args.mid_slice,
-            slice_mode=args.slice_mode,
-            min_slice_sec=args.min_slice_sec,
-            max_slice_sec=args.max_slice_sec,
-            transition_preview_sec=args.transition_preview_sec,
-            beat_sync=not args.no_beat_sync,
-            work_dir=args.work_dir,
-            export_dir=args.export_dir,
-            backend=args.backend,
-            pipe_cmd=pipe_cmd,
-            pipe_pix_fmt=args.pipe_pix_fmt,
-            overlay_style=args.overlay_style,
-            crew_name=args.crew_name,
-            custom_text=args.custom_text,
+        parser = _build_parser()
+        args = parser.parse_args(argv)
+        resolved_cfg = None
+        effective_preset = args.preset
+        if args.resolved:
+            r_path = Path(args.resolved)
+            if not r_path.is_file():
+                raise SystemExit(f"Resolved-Datei nicht gefunden: {r_path}")
+            resolved_cfg = json.loads(r_path.read_text(encoding="utf-8"))
+            r_render = resolved_cfg.get("render") if isinstance(resolved_cfg.get("render"), dict) else {}
+            r_fps = int(r_render.get("fps", 60) or 60)
+            presets_map = globals().get("PRESETS")
+            if not isinstance(presets_map, dict):
+                try:
+                    from exporter import PRESETS as presets_map  # type: ignore
+                except Exception:
+                    presets_map = {}
+            if "1080p60" in presets_map:
+                effective_preset = "1080p60" if r_fps >= 60 else args.preset
+            elif "final" in presets_map:
+                effective_preset = "final"
+
+
+        if args.random_count > 0:
+            tracks = select_random_tracks(args.inputs, args.random_count)
+            if not tracks:
+                scan_hint = ", ".join(args.inputs) if args.inputs else str(DEFAULT_AUDIO_DIR)
+                raise SystemExit(
+                    f"Keine Audio-Dateien für --random-count {args.random_count} in '{scan_hint}' gefunden."
+                )
+        elif resolved_cfg is not None:
+            if args.mode is None and isinstance(resolved_cfg.get("mode"), str):
+                args.mode = resolved_cfg["mode"]
+            tracks = materialize_resolved_tracks(
+                resolved_cfg,
+                Path(__file__).resolve().parent.parent / "work" / "resolved_slices",
+            )
+            res_w, res_h, res_subdir, res_mode = _extract_resolved_render(resolved_cfg)
+            if res_w and res_h:
+                os.environ["SYNAPSMIX_WIDTH"] = str(res_w)
+                os.environ["SYNAPSMIX_HEIGHT"] = str(res_h)
+            if res_subdir:
+                os.environ["SYNAPSMIX_EXPORT_SUBDIR"] = res_subdir
+            if res_mode:
+                os.environ["SYNAPSMIX_MODE"] = res_mode
+        elif args.inputs:
+            tracks = [Path(p).expanduser().resolve() for p in args.inputs]
+        else:
+            tracks = discover_audio_files(DEFAULT_AUDIO_DIR)
+
+        pipe_cmd = args.pipe_cmd
+        if args.backend == "pipe" and pipe_cmd:
+            if "--mode" not in pipe_cmd:
+                pipe_cmd = f"{pipe_cmd} --mode {shlex.quote(args.pipe_mode)}"
+            if args.mode_cycle > 0.0 and "--mode-cycle" not in pipe_cmd:
+                pipe_cmd = f"{pipe_cmd} --mode-cycle {shlex.quote(f'{args.mode_cycle:g}')}"
+
+        if args.remote_ssh.strip():
+            outputs = run_pipeline_remote_ssh(
+                remote_ssh=args.remote_ssh.strip(),
+                remote_project_dir=args.remote_dir.strip() or str(PROJECT_DIR),
+                tracks=tracks,
+                crossfade_sec=args.crossfade,
+                target_lufs=args.lufs,
+                preset=effective_preset,
+                visual_mode=args.visual_mode,
+                slice_sec=args.slice_sec,
+                mid_slice=args.mid_slice,
+                slice_mode=args.slice_mode,
+                min_slice_sec=args.min_slice_sec,
+                max_slice_sec=args.max_slice_sec,
+                transition_preview_sec=args.transition_preview_sec,
+                beat_sync=not args.no_beat_sync,
+                backend=args.backend,
+                pipe_cmd=pipe_cmd,
+                pipe_pix_fmt=args.pipe_pix_fmt,
+                pipe_mode=args.pipe_mode,
+                mode_cycle_sec=float(args.mode_cycle),
+                overlay_style=args.overlay_style,
+                crew_name=args.crew_name,
+                custom_text=args.custom_text,
             transition_mode=args.transition_mode,
             smart_crossfade=args.smart_crossfade,
-            crf=(args.crf if (args.crf is not None and args.crf > 0) else None),
-        )
-        print(json.dumps({k: str(v) for k, v in outputs.items()}, indent=2, ensure_ascii=False))
+            )
+            print(json.dumps({k: str(v) for k, v in outputs.items()}, indent=2, ensure_ascii=False))
+            return
+
+        prev_mode = os.environ.get("SYNAPSMIX_VISUAL_MODE")
+        prev_cycle = os.environ.get("SYNAPSMIX_MODE_CYCLE")
+        os.environ["SYNAPSMIX_VISUAL_MODE"] = args.pipe_mode
+        os.environ["SYNAPSMIX_MODE_CYCLE"] = f"{float(args.mode_cycle):g}"
+
+        try:
+            outputs = run_pipeline(
+                tracks=tracks,
+                crossfade_sec=args.crossfade,
+                target_lufs=args.lufs,
+                preset=effective_preset,
+                visual_mode=args.visual_mode,
+                nfs_dir=(args.nfs_dir if str(args.nfs_dir).strip() else None),
+                slice_sec=args.slice_sec,
+                mid_slice=args.mid_slice,
+                slice_mode=args.slice_mode,
+                min_slice_sec=args.min_slice_sec,
+                max_slice_sec=args.max_slice_sec,
+                transition_preview_sec=args.transition_preview_sec,
+                beat_sync=not args.no_beat_sync,
+                work_dir=args.work_dir,
+                export_dir=args.export_dir,
+                backend=args.backend,
+                pipe_cmd=pipe_cmd,
+                pipe_pix_fmt=args.pipe_pix_fmt,
+                overlay_style=args.overlay_style,
+                crew_name=args.crew_name,
+                custom_text=args.custom_text,
+                transition_mode=args.transition_mode,
+                smart_crossfade=args.smart_crossfade,
+                crf=(args.crf if (args.crf is not None and args.crf > 0) else None),
+            )
+            print(json.dumps({k: str(v) for k, v in outputs.items()}, indent=2, ensure_ascii=False))
+        finally:
+            if prev_mode is None:
+                os.environ.pop("SYNAPSMIX_VISUAL_MODE", None)
+            else:
+                os.environ["SYNAPSMIX_VISUAL_MODE"] = prev_mode
+            if prev_cycle is None:
+                os.environ.pop("SYNAPSMIX_MODE_CYCLE", None)
+            else:
+                os.environ["SYNAPSMIX_MODE_CYCLE"] = prev_cycle
     finally:
-        if prev_mode is None:
-            os.environ.pop("SYNAPSMIX_VISUAL_MODE", None)
-        else:
-            os.environ["SYNAPSMIX_VISUAL_MODE"] = prev_mode
-        if prev_cycle is None:
-            os.environ.pop("SYNAPSMIX_MODE_CYCLE", None)
-        else:
-            os.environ["SYNAPSMIX_MODE_CYCLE"] = prev_cycle
+        for _k, _v in _prev_synapsmix_env.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
 
 
 if __name__ == "__main__":
